@@ -14,3 +14,7 @@ out/
 
 # .git
 .git
+
+*.doc
+*.docx
+*.pdf

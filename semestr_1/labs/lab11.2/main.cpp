@@ -36,12 +36,14 @@ private:
 	struct Node
 	{
 	public:
+		Node* prev;
 		Node* next;
 		T data;
 
-		Node(T data = T(), Node* next = nullptr)
+		Node(T data = T(), Node* next = nullptr, Node* prev = nullptr)
 		{
 			this->data = data;
+			this->prev = prev;
 			this->next = next;
 		}
 	};
@@ -77,7 +79,8 @@ void list<T>::insert(size_t index, const T& value)
 		current = current->next;
 	}
 
-	Node* newNode = new Node(value, current->next);
+	Node* newNode = new Node(value, current->next, current);
+	current->next->prev = newNode;
 	current->next = newNode;
 
 	size++;
@@ -104,8 +107,12 @@ void list<T>::clear()
 template <typename T>
 void list<T>::push_front(const T& value)
 {
-	this->head = new Node(value, this->head);
+	Node* newNode = new Node(value, this->head, nullptr);
 
+	if (this->head != nullptr)
+		this->head->prev = newNode;
+
+	this->head = newNode;
 	if (this->size == 0)
 	{
 		this->tail = this->head;
@@ -118,7 +125,7 @@ void list<T>::push_front(const T& value)
 template <typename T>
 void list<T>::push_back(const T& value)
 {
-	Node* newNode = new Node(value);
+	Node* newNode = new Node(value, nullptr, this->tail);
 
 	if (this->head == nullptr)
 	{
@@ -156,7 +163,7 @@ void list<T>::insert_few_elements(size_t index, const T* array, const size_t& co
 
 	for (size_t i = 0; i < count; i++)
 	{
-		Node* newNode = new Node(array[i]);
+		Node* newNode = new Node(array[i], nullptr, current);
 
 		current->next = newNode;
 		current = newNode;
@@ -164,7 +171,9 @@ void list<T>::insert_few_elements(size_t index, const T* array, const size_t& co
 
 	current->next = restOfList;
 
-	if (restOfList == nullptr)
+	if (restOfList != nullptr)
+		restOfList->prev = current;
+	else
 		this->tail = current;
 
 	this->size += count;
@@ -176,19 +185,15 @@ void list<T>::erase(const size_t index, const size_t count)
 {
 	if (index >= this->size || count == 0 || index + count > this->size) return;
 
-	Node* previous = nullptr;
+	Node* prevNode = nullptr;
 	Node* current = this->head;
 
-	if (index != 0)
-	{
-		previous = this->head;
-		for (size_t i = 0; i < index - 1; i++)
-			previous = previous->next;
 
-		current = previous->next;
+	for (size_t i = 0; i < index; i++)
+	{
+		prevNode = current;
+		current = current->next;
 	}
-	else
-		current = this->head;
 
 	Node* afterDeleted = current;
 	for (size_t i = 0; i < count; i++)
@@ -201,13 +206,15 @@ void list<T>::erase(const size_t index, const size_t count)
 		current = temp;
 	}
 
-	if (index == 0)
+	if (prevNode == nullptr)
 		this->head = afterDeleted;
 	else
-		previous->next = afterDeleted;
+		prevNode->next = afterDeleted;
 
 	if (afterDeleted == nullptr)
-		this->tail = previous;
+		this->tail = prevNode;
+	else
+		afterDeleted->prev = prevNode;
 
 	this->size -= count;
 }
@@ -229,8 +236,9 @@ void list<T>::insert_after_by_key(const T& key, const T& value)
 		return;
 	}
 
-	Node* newNode = new Node(value, current->next);
+	Node* newNode = new Node(value, current->next, current);
 	current->next = newNode;
+	newNode->next->prev = newNode;
 
 	this->size++;
 }
@@ -239,14 +247,10 @@ void list<T>::insert_after_by_key(const T& key, const T& value)
 template <typename T>
 void list<T>::insert_before_by_key(const T& key, const T& value)
 {
-	Node* previous = nullptr;
 	Node* current = this->head;
 
 	while (current != nullptr && current->data != key)
-	{
-		previous = current;
 		current = current->next;
-	}
 
 	if (current == nullptr) return;
 
@@ -256,8 +260,10 @@ void list<T>::insert_before_by_key(const T& key, const T& value)
 		return;
 	}
 
-	Node* newNode = new Node(value, current);
-	previous->next = newNode;
+	Node* newNode = new Node(value, current, current->prev);
+	current->prev->next = newNode;
+	current->prev = newNode;
+
 
 	this->size++;
 }
@@ -295,6 +301,11 @@ void list<T>::sort(bool reversed)
 			(reversed && current->data >= sortedHead->data))
 		{
 			current->next = sortedHead;
+			current->prev = nullptr;
+
+			if (sortedHead != nullptr)
+				sortedHead->prev = current;
+
 			sortedHead = current;
 			if (sortedTail == nullptr) sortedTail = current;
 		}
@@ -304,6 +315,7 @@ void list<T>::sort(bool reversed)
 		{
 			sortedTail->next = current;
 			current->next = nullptr;
+			current->prev = sortedTail;
 			sortedTail = current;
 		}
 
@@ -318,6 +330,9 @@ void list<T>::sort(bool reversed)
 			}
 
 			current->next = search->next;
+			current->prev = search;
+			if (search->next != nullptr)
+				search->next->prev = current;
 			search->next = current;
 		}
 
@@ -347,4 +362,128 @@ void list<T>::double_list()
 int main()
 {
 	setlocale(LC_ALL, "ru");
+
+	list<int> myList;
+
+	// Функция для красивого вывода результатов
+	auto show = [&myList](const char* operation)
+		{
+			cout << "\n" << operation << '\n';
+			cout << "Список: ";
+
+			if (myList.empty())
+				cout << "(пусто)\n";
+			else
+				myList.print();
+
+			cout << "Количество элементов: "
+				<< myList.get_size() << '\n';
+		};
+
+
+	// ==================================================
+	// 1. ДОБАВЛЕНИЕ ЭЛЕМЕНТОВ В НАЧАЛО И КОНЕЦ
+	// ==================================================
+
+	cout << "\n========== ДОБАВЛЕНИЕ ЭЛЕМЕНТОВ ==========\n";
+
+	myList.push_front(30);
+	show("Добавление 30 в начало:");
+
+	myList.push_front(10);
+	show("Добавление 10 в начало:");
+
+	myList.push_back(50);
+	show("Добавление 50 в конец:");
+
+	myList.push_back(20);
+	show("Добавление 20 в конец:");
+
+
+	// ==================================================
+	// 2. ДОБАВЛЕНИЕ ЭЛЕМЕНТА ПО ИНДЕКСУ
+	// ==================================================
+
+	cout << "\n========== ДОБАВЛЕНИЕ ПО ИНДЕКСУ ==========\n";
+
+	myList.insert(2, 40);
+	show("Добавление 40 по индексу 2:");
+
+
+	// ==================================================
+	// 3. ДОБАВЛЕНИЕ ПЕРЕД И ПОСЛЕ ЗАДАННОГО ЭЛЕМЕНТА
+	// ==================================================
+
+	cout << "\n========== ДОБАВЛЕНИЕ ПО КЛЮЧУ ==========\n";
+
+	myList.insert_before_by_key(40, 35);
+	show("Добавление 35 перед элементом 40:");
+
+	myList.insert_after_by_key(40, 45);
+	show("Добавление 45 после элемента 40:");
+
+
+	// ==================================================
+	// 4. ДОБАВЛЕНИЕ K ЭЛЕМЕНТОВ С ЗАДАННОГО ИНДЕКСА
+	// ==================================================
+
+	cout << "\n========== ДОБАВЛЕНИЕ K ЭЛЕМЕНТОВ ==========\n";
+
+	const int elements[] = { 12, 15, 18 };
+	const size_t count = sizeof(elements) / sizeof(elements[0]);
+
+	myList.insert_few_elements(2, elements, count);
+	show("Добавление трех элементов начиная с индекса 2:");
+
+
+	// ==================================================
+	// 5. УДАЛЕНИЕ K ЭЛЕМЕНТОВ С ЗАДАННОГО ИНДЕКСА
+	// ==================================================
+
+	cout << "\n========== УДАЛЕНИЕ K ЭЛЕМЕНТОВ ==========\n";
+
+	myList.erase(4, 2);
+	show("Удаление двух элементов начиная с индекса 4:");
+
+
+	// ==================================================
+	// 6. СОРТИРОВКА ПО ВОЗРАСТАНИЮ
+	// ==================================================
+
+	cout << "\n========== СОРТИРОВКА ==========\n";
+
+	myList.sort();
+	show("Сортировка по возрастанию:");
+
+
+	// ==================================================
+	// 7. СОРТИРОВКА ПО УБЫВАНИЮ
+	// ==================================================
+
+	myList.sort(true);
+	show("Сортировка по убыванию:");
+
+
+	// ==================================================
+	// 8. УДВОЕНИЕ СПИСКА
+	// ==================================================
+
+	cout << "\n========== УДВОЕНИЕ СПИСКА ==========\n";
+
+	myList.double_list();
+	show("После удвоения списка:");
+
+
+	// ==================================================
+	// 9. УНИЧТОЖЕНИЕ СПИСКА
+	// ==================================================
+
+	cout << "\n========== УНИЧТОЖЕНИЕ СПИСКА ==========\n";
+
+	myList.clear();
+	show("После уничтожения списка:");
+
+	cout << "\nПрограмма завершена!\n";
+
+	return 0;
 }
